@@ -12,7 +12,7 @@ Utilisez un compte Linux ordinaire et une copie de travail dédiée. Les tests u
 node --test atlas/test_atlas.cjs
 ```
 
-Git, uv et les prérequis de [l’installation](docs/INSTALLATION.md) sont nécessaires. Prévoyez aussi FFmpeg et ffprobe et une version de Node.js avec `node --test`. La compilation des clients facultatifs n’est pas requise pour ce parcours. Les tests du script de compilation utilisent un atelier isolé avec une commande Docker factice.
+Git, uv et les prérequis de [l’installation](docs/INSTALLATION.md) sont nécessaires. Prévoyez aussi FFmpeg et ffprobe et une version de Node.js avec `node --test`. La compilation des clients facultatifs n’est pas requise pour ce parcours. Les [tests des installateurs](tests/test_installation.py) réutilisent les deux dépôts Git de `.deps/` en lecture. Ils interdisent le transport Git réseau et remplacent les commandes uv et Docker dans un répertoire temporaire. Ils vérifient aussi le JSON de présence et les schémas MCP publiés.
 
 Lors d’une évolution du catalogue, mettez à jour les groupes de [scripts/reference.py](scripts/reference.py), les attentes de [verifier.py](verifier.py) et leurs tests. Lancez `.venv/bin/python scripts/reference.py` pour régénérer la page. L’option `--json` écrit les schémas complets sur stdout.
 

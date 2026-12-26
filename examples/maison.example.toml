@@ -1,0 +1,38 @@
+# EXEMPLE FICTIF. Ne pas l'activer tel quel. Conserver uniquement les sections utiles.
+# Les quatre références du sol correspondent à get_pieces, y compris les deux noms.
+[[sols]]
+carte_id = 42
+carte = "Démo"
+piece_id = 7
+piece = "Buanderie"
+sol = "carrelage"
+
+[[sols]]
+carte_id = 42
+carte = "Démo"
+piece_id = 8
+piece = "Atelier"
+sol = "parquet"
+
+# Les clés sont celles du détecteur de présence. Les valeurs ciblent la carte Dreame.
+[destinations.Atelier]
+carte = "Démo"
+piece = "Atelier"
+enceinte = "Enceinte atelier"
+camera = true
+zones = {bureau = "Atelier", evier = "Laverie"}
+
+[destinations.Laverie]
+carte = "Démo"
+piece = "Buanderie"
+
+# Superposition indicative. Aucun effet sur la trajectoire.
+[[plans]]
+carte_id = 42
+origine_mm = [500, 0]
+niveau_mm = 0
+portes = [
+    {nom = "Porte A", segment_mm = [100, 0, 900, 0], plan_mm = [0, 0]},
+    {nom = "Porte B", segment_mm = [500, 500, 500, 1500], plan_mm = [100, 1000]},
+]
+zones = {Atelier = [[0, 0], [2000, 0], [2000, 3000], [0, 3000]]}

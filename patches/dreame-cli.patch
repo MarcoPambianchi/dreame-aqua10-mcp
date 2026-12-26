@@ -1,0 +1,153 @@
+diff --git a/src/dreame_cli/maps.py b/src/dreame_cli/maps.py
+index 56f2937..81feafb 100644
+--- a/src/dreame_cli/maps.py
++++ b/src/dreame_cli/maps.py
+@@ -39,6 +39,8 @@ class Room:
+     neighbors: list[int] = field(default_factory=list)  # rooms reachable through a doorway (Tasshack's segmentation)
+     dock_distance_m: float | None = None  # straight line from the dock to the room's centre
+     hidden: bool = False  # hidden in the app: not cleaned, left out of the cleaning order
++    floor_material: int | None = None  # 0 is an unspecified floor on the device
++    floor_direction: int | None = None  # plank orientation for wood only
+ 
+     def matches(self, text: str) -> bool:
+         return text.casefold() in (n.casefold() for n in (self.name, *self.aliases))
+@@ -53,6 +55,7 @@ class SavedMap:
+     dock_room: int | None = None  # room containing the dock (else the one whose centre is nearest)
+     order: list[int] | None = None  # current custom cleaning order (room ids); None = robot decides
+     version: int = 1  # saved-map format; >1 uses the v2 cleaning-order payload
++    rotation: int = 0  # display angle, in degrees
+ 
+     def room(self, room_id: int) -> Room:
+         return next(r for r in self.rooms if r.id == room_id)
+@@ -101,6 +104,8 @@ def _room(segment_id: int, segment, dock: tuple[float, float] | None) -> Room:
+         neighbors=list(segment.neighbors or []),
+         dock_distance_m=round(math.hypot(segment.x - dock[0], segment.y - dock[1]) / 1000, 1) if dock else None,
+         hidden=segment.visibility is False,
++        floor_material=segment.floor_material or 0,
++        floor_direction=segment.floor_material_direction if segment.floor_material == 1 else None,
+     )
+ 
+ 
+@@ -167,6 +172,11 @@ def map_data(device: DreameDevice, map_id: int) -> Any:
+ 
+ 
+ def fetch(device: DreameDevice) -> list[SavedMap]:
++    return fetch_with_data(device)[0]
++
++
++def fetch_with_data(device: DreameDevice) -> tuple[list[SavedMap], dict[int, Any]]:
++    """Return room labels and grids from a single version of the map list."""
+     info, decoded = _decoded(device)
+     maps = []
+     for entry, data in decoded:
+@@ -181,13 +191,14 @@ def fetch(device: DreameDevice) -> list[SavedMap]:
+                 dock_room=_dock_room(data, dock),
+                 order=_current_order(data),
+                 version=data.version or 1,
++                rotation=int(entry.get("angle") or 0),
+             )
+         )
+     # v1 maps keep the order only in the live map's cleanset, so the saved file shows none for the current map.
+     if (current := next((m for m in maps if m.current), None)) and current.order is None and current.version < 2:
+         current.order = _order_from_cleanset(live_cleanset(device))
+ 
+-    return maps
++    return maps, {data.map_id: data for _, data in decoded}
+ 
+ 
+ def find_map(maps: list[SavedMap], selector: str | None) -> SavedMap:
+@@ -246,6 +257,10 @@ class OrderWriteUnconfirmed(RuntimeError):
+     pass
+ 
+ 
++def order_payload(room_ids: list[int], v2: bool) -> dict[str, Any]:
++    return {"cleanareaorder": [{str(i): n} for n, i in enumerate(room_ids, 1)]} if v2 else {"cleanOrder": room_ids}
++
++
+ def write_order(device: DreameDevice, saved_map: SavedMap, room_ids: list[int], v2: bool) -> list[int]:
+     """Set the custom cleaning order of the robot's CURRENT map (the only one the firmware edits), as Tasshack's
+     set_cleaning_sequence does, then confirm by re-reading the saved map."""
+@@ -255,7 +270,7 @@ def write_order(device: DreameDevice, saved_map: SavedMap, room_ids: list[int],
+     if bad := [i for i in room_ids if i not in known]:
+         raise ValueError(f"unknown room ids {bad} on map {saved_map.name}")
+ 
+-    payload = {"cleanareaorder": [{str(i): n} for n, i in enumerate(room_ids, 1)]} if v2 else {"cleanOrder": room_ids}
++    payload = order_payload(room_ids, v2)
+     result = device.action(*UPDATE_MAP_DATA, [{"piid": 4, "value": json.dumps(payload, separators=(",", ":"))}])
+     if not isinstance(result, dict) or result.get("code") != 0:
+         raise CloudError(f"robot rejected cleaning order: {result}")
+@@ -438,18 +453,39 @@ def parse_floor(text: str) -> tuple[int, int | None]:
+     return 1, d
+ 
+ 
++def floor_payload(
++    map_id: int,
++    wanted: dict[int, tuple[int, int | None]],
++    previous: dict[int, tuple[int, int | None]] | None = None,
++) -> dict[str, Any]:
++    """Encode all rooms. Models with carpet material support transmit pile changes separately."""
++    nsm = {
++        str(room): {"material": m, "direction": d} if m == 1 and d is not None else {"material": m}
++        for room, (m, d) in sorted(wanted.items())
++    }
++    changes = []
++    for room, (material, _) in sorted(wanted.items()):
++        if previous is None or room not in previous:
++            continue
++        old = previous[room][0]
++        if old != material and (material in (5, 6) or (old in (5, 6) and material == 7)):
++            changes.append([room, material])
++            nsm[str(room)] = {"material": 6 if material == 7 else 7}
++    payload: dict[str, Any] = {"nsm": nsm, "mapid": map_id}
++    if changes:
++        payload["carpetmaterial"] = {"roomcpt": changes}
++    return payload
++
++
+ def set_floors(device: DreameDevice, saved_map: SavedMap, changes: dict[int, tuple[int, int | None]]) -> dict[int, tuple]:
+     """Set floor types on the CURRENT map, as Tasshack's set_floor_material: action 6.2 with {"nsm": {...}, "mapid"}.
+     The firmware takes the full set — a room left out becomes "none" — so every room is sent, unchanged ones with
+     their current values. Confirmed by re-reading the saved map."""
+     if not saved_map.current:
+         raise ValueError(f"map {saved_map.name} is not the robot's current map; only the current map can be edited")
+-    wanted = floor_entries(map_data(device, saved_map.map_id)) | changes
+-    nsm = {
+-        str(room): {"material": m, "direction": d} if m == 1 and d is not None else {"material": m}
+-        for room, (m, d) in sorted(wanted.items())
+-    }
+-    payload = {"nsm": nsm, "mapid": saved_map.map_id}
++    previous = floor_entries(map_data(device, saved_map.map_id))
++    wanted = previous | changes
++    payload = floor_payload(saved_map.map_id, wanted, previous)
+     result = device.action(*UPDATE_MAP_DATA, [{"piid": 4, "value": json.dumps(payload, separators=(",", ":"))}])
+     if not isinstance(result, dict) or result.get("code") != 0:
+         raise CloudError(f"robot rejected floor change: {result}")
+diff --git a/src/dreame_cli/settings.py b/src/dreame_cli/settings.py
+index 0f279e2..307da66 100644
+--- a/src/dreame_cli/settings.py
++++ b/src/dreame_cli/settings.py
+@@ -209,6 +209,10 @@ def headless(device: DreameDevice) -> DreameVacuumDevice:
+     hd = DreameVacuumDevice("headless", "", "", account_type="dreame", device_id=device.did)
+     hd.info = DreameVacuumDeviceInfo(device.device_info())
+     hd._dirty_data, hd._dirty_auto_switch_data, hd._dirty_ai_data = {}, {}, {}  # as connect_device() does
++    # A one-shot decoder owns no live transport. Property callbacks must neither
++    # start timers nor ask the disconnected HA protocol for shortcut details.
++    hd.schedule_update = lambda *args, **kwargs: None
++    hd.reload_shortcuts = lambda *args, **kwargs: None
+     hd._handle_properties(_read_all(device))
+     if not hd.capability.loaded:
+         raise RuntimeError(f"Tasshack could not load capabilities for {hd.info.model}")
+@@ -467,7 +471,12 @@ def _read_back(device: DreameDevice, d: SettingDef) -> Any:
+ 
+     key = PropKey(**_mapping(AUTO_SWITCH))
+     entries = json.loads(device.get_props([key])[str(key)] or "[]")
+-    return next((e["v"] for e in entries if e.get("k") == d.auto_switch.value), None)
++    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
++        return None
++    # A partial or duplicate entry is ambiguous. The full device parser may keep
++    # the last value instead of the first, so neither may confirm an update.
++    matches = [e.get("v") for e in entries if e.get("k") == d.auto_switch.value]
++    return matches[0] if len(matches) == 1 else None
+ 
+ 
+ @retry(stop=stop_after_attempt(5), wait=wait_fixed(1.5), retry=retry_if_exception_type(SettingWriteUnconfirmed), reraise=True)

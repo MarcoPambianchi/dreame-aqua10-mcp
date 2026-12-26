@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Adaptateur fonctionnel utilisant la même installation Python que le serveur.
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+exec .venv/bin/python examples/lumiere.py "$@"

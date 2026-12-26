@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Atlas • Dreame Aqua10</title>
+<style>
+  * { box-sizing:border-box }
+  :root { color-scheme:dark; --ink:#eff6fb; --soft:#acc0d0; --accent:#86f1cc;
+    --line:#29394a; --panel:#101d2a; font:15px/1.45 system-ui,sans-serif }
+  body { margin:0; background:#09121c; color:var(--ink) }
+  header, .brand, .row, .actions, .tools, .foot, .switch, .layer { display:flex; align-items:center; gap:10px }
+  header, .foot, .row { justify-content:space-between }
+  header { padding:15px 22px; border-bottom:1px solid var(--line); gap:12px; flex-wrap:wrap }
+  .brand { font-size:22px; font-weight:720; letter-spacing:-.6px }
+  .brand span { padding-left:12px; border-left:1px solid var(--line); color:var(--soft);
+    font-size:14px; letter-spacing:.1px; font-weight:450 }
+  button, input { font:inherit; cursor:pointer }
+  button { padding:9px 13px; border:1px solid var(--line); border-radius:9px; background:#172635; color:inherit; font-size:14px; font-weight:550 }
+  button:hover { border-color:var(--soft); background:#24394b }
+  button:focus-visible, canvas:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+  .primary, .primary:hover { background:var(--accent); color:#0e2e2e; border-color:transparent }
+  .primary:hover { background:#b3ffdf }
+  .minor { background:none; color:var(--soft); border-color:transparent }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 295px; height:calc(100dvh - 73px); min-height:505px }
+  .workspace { display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0 }
+  .field { min-height:0; position:relative; background:radial-gradient(ellipse at 50% 40%,#142638 0%,#0a1421 85%) }
+  canvas { display:block; height:100%; width:100%; touch-action:none; cursor:grab; position:absolute; inset:0 }
+  canvas:active { cursor:grabbing }
+  canvas.measuring { cursor:crosshair }
+  .badge, .tools, #notice { position:absolute; border:1px solid var(--line); background:#0d1926ee; border-radius:12px }
+  .badge { pointer-events:none; top:16px; left:16px; padding:8px 12px; font-size:13px; white-space:pre-line }
+  .badge span { color:var(--accent) }
+  .tools { bottom:18px; left:50%; transform:translateX(-50%); padding:5px; gap:3px; white-space:nowrap }
+  .tools button { padding:6px 11px; min-height:36px; background:none; border-color:transparent }
+  .tools button:hover { background:#203446 }
+  .tools .zoom { font-size:21px; padding:0 11px }
+  #measure { border-left:1px solid var(--line) }
+  #notice { top:12px; right:12px; left:12px; margin:auto; max-width:560px; padding:12px; background:#481f29; border-color:#ef92a0 }
+  .foot { color:var(--soft); font-size:13px; padding:11px 16px; border-top:1px solid var(--line); flex-wrap:wrap; gap:4px }
+  .foot output { color:#c9dfec; font:13px ui-monospace,monospace }
+  aside { background:var(--panel); overflow:auto; padding:21px 18px; border-left:1px solid var(--line) }
+  h1 { font-size:20px; margin:0 0 4px; letter-spacing:-.45px }
+  h2 { font-size:11px; color:var(--soft); text-transform:uppercase; letter-spacing:1.8px; margin:0 }
+  section + section { margin-top:18px; padding-top:17px; border-top:1px solid var(--line) }
+  p { margin:7px 0 12px }
+  .note, #details { color:var(--soft); font-size:13px }
+  #details, #readout, #scope { white-space:pre-line; overflow-wrap:anywhere }
+  #readout { color:var(--accent); font-variant-numeric:tabular-nums }
+  .switch { gap:3px; background:#091622; border-radius:10px; padding:4px }
+  .switch button { flex:1; padding:7px; background:none; border-color:transparent; color:var(--soft); font-size:13px }
+  button[aria-pressed="true"], .tools button[aria-pressed="true"] { background:#244345; color:var(--accent) }
+  .layer { min-height:37px; font-size:14px; cursor:pointer; gap:9px }
+  .layer input { width:16px; height:16px; margin:0; accent-color:var(--accent) }
+  .layer i { width:10px; height:10px; border-radius:3px; flex:none }
+  .layer small { margin-left:auto; color:var(--soft); font-variant-numeric:tabular-nums }
+  #layers { margin:8px 0 }
+  #all { font-size:12px; padding:4px 6px }
+  [hidden] { display:none !important }
+  dialog { max-width:min(510px,94vw); border:1px solid #385068; background:var(--panel); color:inherit; border-radius:18px; padding:24px }
+  dialog::backdrop { background:#040a11c7 }
+  dialog h2 { font-size:20px; letter-spacing:0; text-transform:none; color:var(--ink) }
+  dialog li { margin-bottom:10px }
+  dialog ol { padding-left:22px }
+  code { color:var(--accent) }
+  @media(max-width:780px) {
+    main { grid-template-columns:1fr; height:auto; min-height:0 }
+    .workspace { grid-template-rows:clamp(335px,59dvh,630px) auto }
+    aside { border-left:none; border-top:1px solid var(--line); padding:16px }
+    header { padding:10px 12px; gap:8px }
+    .brand span { display:none }
+    .brand { font-size:18px; gap:6px }
+    .brand svg { width:27px }
+    .actions { gap:3px }
+    .actions button { font-size:13px; padding:8px }
+    .foot { font-size:12px; padding:9px 12px }
+    .foot output { font-size:12px }
+    .tools { bottom:8px }
+    .badge { top:10px; left:10px }
+    #layers { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); column-gap:25px }
+  }
+</style>
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <circle cx="18" cy="18" r="16" stroke="#86f1cc" stroke-width="2"/>
+      <circle cx="18" cy="18" r="10" stroke="#528b98" stroke-dasharray="2 2"/>
+      <path d="M18 18 23 3A16 16 0 0 1 34 18Z" fill="#86f1cc" opacity=".35"/>
+      <path d="M18 18 31 9" stroke="#86f1cc" stroke-width="2"/>
+      <circle cx="18" cy="18" r="3" fill="#86f1cc"/>
+    </svg>
+    Atlas <span>Dreame Aqua10 · Hors ligne</span>
+  </div>
+  <div class="actions">
+    <button id="demo" class="minor">Démo</button>
+    <button id="guide" class="minor">Aide</button>
+    <button class="primary" id="open">↑ Ouvrir JSON</button>
+    <input type="file" accept=".json,application/json" id="files" hidden multiple>
+  </div>
+</header>
+<main>
+  <div class="workspace">
+    <div class="field">
+      <canvas tabindex="0" aria-label="Plan XY interactif. Flèches pour déplacer, plus et moins pour zoomer, touche début pour recadrer."></canvas>
+      <div class="badge"><span id="source"></span> · <b id="kind"></b></div>
+      <div class="tools">
+        <button class="zoom" id="minus" aria-label="Dézoomer">−</button>
+        <button class="zoom" id="plus" aria-label="Zoomer">+</button>
+        <button id="fit">Cadrer</button>
+        <button id="measure" aria-pressed="false">↗ Mesurer</button>
+      </div>
+      <div id="notice" role="alert" hidden></div>
+    </div>
+    <div class="foot">
+      <span>Vue XY · Aucune hauteur mesurée</span>
+      <output id="position">X → &nbsp; Y ↑</output>
+    </div>
+  </div>
+  <aside>
+    <section>
+      <h1 id="title"></h1>
+      <p id="details"></p>
+      <div class="switch" id="switch"></div>
+      <p id="scope" class="note"></p>
+    </section>
+    <section>
+      <div class="row"><h2>Calques et légende</h2><button class="minor" id="all">Tout masquer</button></div>
+      <div id="layers"></div>
+    </section>
+    <section>
+      <h2>Inspection</h2>
+      <p id="readout" aria-live="polite"></p>
+      <p class="note" id="hint"></p>
+    </section>
+    <section class="note">
+      <strong>Lecture locale</strong>
+      <p>Glissez un export sur la page. Le fichier reste en mémoire dans cet onglet.</p>
+    </section>
+  </aside>
+</main>
+<dialog id="help">
+  <div class="row"><h2>Découvrir l’atlas</h2><button id="close">Fermer</button></div>
+  <ol>
+    <li>Avec <code>get_geometrie</code>, ouvrez le fichier indiqué par <code>grilles_json</code>. Pour <code>get_laser</code> avec <code>source="archive"</code>, prenez <code>couches_json</code>.</li>
+    <li>Pour comparer, sélectionnez deux archives de la même carte ensemble ou ajoutez une archive après la première. A précède B. Les écarts portent sur les cases d’obstacles de leur fenêtre commune.</li>
+    <li>Faites glisser le plan, utilisez la molette ou pincez avec deux doigts. Touchez le plan pour inspecter une case. Avec <strong>Mesurer</strong>, touchez deux points pour lire leur distance à vol d’oiseau.</li>
+    <li>Sur le plan au clavier, utilisez les flèches, + et −, Début pour cadrer, M pour la règle et Échap pour la quitter.</li>
+  </ol>
+  <p>Les couleurs distinguent les pièces. Les codes LDS n’ont pas d’unité de hauteur connue. Les positions enregistrées peuvent être anciennes ou provenir d’un autre étage. Elles ne prouvent ni un mouvement ni une présence.</p>
+  <p class="note">La démonstration représente un lieu imaginaire. Aucun accès réseau, aucune commande au robot, aucune conservation des fichiers par la page.</p>
+</dialog>
+<script id="core">
+"use strict";
+const integer = Number.isSafeInteger;
+const xy = p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]);
+const asList = a => Array.isArray(a) ? a : [];
+const meters = mm => (mm / 1000).toLocaleString("fr-FR", {maximumFractionDigits:3}) + " m";
+const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+
+function check(ok, message) {
+  if (!ok) throw new Error(message);
+}
+
+function frame(origin, step, size) {
+  const [x,y] = asList(origin), [w,h] = asList(size);
+  check([x,y,step,w,h,x+w*step,y+h*step].every(integer) && w>0 && h>0 && step>0,
+        "Origine, dimensions ou pas de grille incorrects.");
+  return {x,y,w,h,step,right:x+w*step,top:y+h*step};
+}
+
+function grid(data, bounds) {
+  check(Array.isArray(data) && data.length===bounds.w && data.every(column =>
+    Array.isArray(column) && column.length===bounds.h &&
+    column.every(code => integer(code) && code>=0 && code<=255)), "Grille incohérente. Vérifiez les colonnes [x][y].");
+  return {...bounds, data};
+}
+
+function planGrid(g) {
+  check(g?.axes==="pixel[x][y]" && Array.isArray(g.pixel), "Grille du plan absente ou axes inconnus.");
+  return grid(g.pixel, frame(g.origine_mm, g.pas_mm, [g.pixel.length, g.pixel[0]?.length]));
+}
+
+function sample(g, [x,y]) {
+  return g.data[Math.floor((x-g.x)/g.step)]?.[Math.floor((y-g.y)/g.step)];
+}
+
+function inFrame([x,y], f) {
+  return x>=f.x && y>=f.y && x<f.right && y<f.top;
+}
+
+function decode(data) {
+  check(data && typeof data==="object", "Un objet JSON est attendu.");
+  if (!data.plan && !data.obstacles_xy_code && (data.grilles_json || data.couches_json))
+    throw new Error("Ouvrez le fichier JSON indiqué dans la réponse de l’outil, plutôt que la réponse elle-même.");
+  check(integer(data.carte_id), "Identifiant de carte absent.");
+  if (data.source!=="archive") {
+    const g=planGrid(data.plan);
+    return {data, kind:"plan", bounds:g, rooms:g, wifi:data.wifi ? planGrid(data.wifi) : null};
+  }
+  const f=data.fenetre_archive, grids=data.grilles_archive || {}, pts=data.obstacles_xy_code;
+  check(data.pas_mm===50 && integer(data.sauvegarde?.horodatage), "Pas ou horodatage d’archive incorrect.");
+  check(Array.isArray(pts) && pts.every(p => xy(p) && p.length===3 && p.every(integer) &&
+    Math.abs(p[0]%50)===25 && Math.abs(p[1]%50)===25) &&
+    (data.cases_obstacles===undefined || data.cases_obstacles===pts.length), "Liste d’obstacles absente ou incohérente.");
+  const result={data, kind:"archive", time:data.sauvegarde.horodatage};
+  if (f) {
+    const area=frame(f.origine_mm, f.pas_mm, f.dimensions_xy);
+    check(f.axes==="[x][y]" && area.step===50 && area.x%50===0 && area.y%50===0,
+          "Axes, origine ou pas de l’archive incompatibles.");
+    const origin=data.origine_locale_indices;
+    check(origin==null || (origin[0]===area.x/50+1800 && origin[1]===area.y/50+1800),
+          "Origines de l’archive incohérentes.");
+    result.bounds=area;
+    if (grids.pieces) result.rooms=grid(grids.pieces,area);
+    if (grids.slam) result.slam=grid(grids.slam,area);
+    if (grids.pieces_obstacles) result.merged=grid(grids.pieces_obstacles,area);
+  } else {
+    // Certains fichiers ne fournissent aucune fenêtre SLAM. Cadrer les points seuls.
+    let x=Infinity,y=Infinity,right=-Infinity,top=-Infinity;
+    for (const list of [pts,data.rlaser_xy,data.bordures_tapis_xy_effectif,data.lds_xy_code_non_nul,
+                        ...asList(data.segments_laser_steps_xy),...Object.values(data.tuiles_xy_code || {})])
+      for (const p of asList(list)) if (xy(p)) {
+        x=Math.min(x,p[0]); y=Math.min(y,p[1]); right=Math.max(right,p[0]); top=Math.max(top,p[1]);
+      }
+    check(Number.isFinite(x), "Archive sans grille ni points XY à afficher.");
+    result.bounds=frame([x-25,y-25],50,[Math.ceil((right-x)/50)+1,Math.ceil((top-y)/50)+1]);
+  }
+  return result;
+}
+
+// Aligner les centres en millimètres. L’absence de couverture n’est pas un retrait.
+function compare(first, second) {
+  check(first.kind==="archive" && second.kind==="archive", "Sélectionnez deux fichiers couches_json.");
+  check(first.data.carte_id===second.data.carte_id, "Les deux cartes sont différentes.");
+  check(first.time!==second.time, "Les deux archives ont le même horodatage.");
+  const [a,b]=first.time<second.time ? [first,second] : [second,first];
+  check(a.data.fenetre_archive && b.data.fenetre_archive, "Deux fenêtres d’archive sont nécessaires.");
+  const x=Math.max(a.bounds.x,b.bounds.x), y=Math.max(a.bounds.y,b.bounds.y);
+  const right=Math.min(a.bounds.right,b.bounds.right), top=Math.min(a.bounds.top,b.bounds.top);
+  check(right>x && top>y, "Les fenêtres de ces archives ne se recouvrent pas.");
+  const bounds=frame([x,y],50,[(right-x)/50,(top-y)/50]);
+  function index(s) {
+    const map=new Map();
+    for (const p of s.data.obstacles_xy_code) if (inFrame(p,bounds)) {
+      const key=p[0]+","+p[1];
+      check(!map.has(key) || map.get(key)[2]===p[2], "Deux codes différents occupent une même case.");
+      map.set(key,p);
+    }
+    return map;
+  }
+  const old=index(a), recent=index(b);
+  const added=[],removed=[],changed=[],same=[];
+  for (const [key,p] of recent) {
+    if (!old.has(key)) added.push(p);
+    else if (old.get(key)[2]!==p[2]) changed.push([...p,old.get(key)[2]]);
+    else same.push(p);
+  }
+  for (const [key,p] of old) if (!recent.has(key)) removed.push(p);
+  return {kind:"diff",data:b.data,bounds,a,b,added,removed,changed,same,rooms:b.rooms};
+}
+
+// Musée imaginaire généré par construction. Aucune sauvegarde incorporée.
+function museum() {
+  const w=180,h=118,origin=[-4500,-2950], step=50;
+  const at=(i,j) => [origin[0]+(i+.5)*step,origin[1]+(j+.5)*step];
+  const line=(i,j,k,l) => [...at(i,j),...at(k,l)];
+  const box=(i,j,k,l) => [at(i,j),at(k,j),at(k,l),at(i,l)];
+  const doors=[[62,19,62,36],[62,70,62,87],[118,27,118,44],[118,76,118,93],
+               [22,50,39,50],[139,63,156,63]];
+  const inside=(i,j) => i>=5 && i<=174 && j>=5 && j<=112 && (i>=43 || j<=92) && (i<=144 || j>=23);
+  function room(i,j) {
+    if (!inside(i,j)) return 0;
+    if (![inside(i+1,j),inside(i-1,j),inside(i,j+1),inside(i,j-1)].every(Boolean)) return 255;
+    if ((i===62 || i===118 || (i<62 && j===50) || (i>118 && j===63)) &&
+        !doors.some(([x,y,r,t]) => i>=x && i<=r && j>=y && j<=t)) return 255;
+    return i<62 ? (j<50 ? 1:2) : i<118 ? 3 : (j<63 ? 4:5);
+  }
+  const pixel=Array.from({length:w},(_,x)=>Array.from({length:h},(_,y)=>room(x,y)));
+  const pieces=pixel.map(col=>col.map(code=>code===255?0:code));
+  const stars=[[17,36],[18,36],[18,37],[98,85],[98,86],[98,87],[99,86],[164,52],[163,52]];
+  const obstacles=stars.map(([i,j])=>[...at(i,j),1]);
+  const plan={
+    carte_id:777, plan:{axes:"pixel[x][y]",pas_mm:step,origine_mm:origin,pixel},
+    portes:doors.map(d=>line(...d)),base:{x_mm:0,y_mm:-2525},
+    centres_indicatifs:{1:at(34,27),2:at(34,71),3:at(90,58),4:at(146,43),5:at(146,87)},
+    tapis:[box(72,39,108,77),box(120,68,131,103)],
+    meubles:[[29,14,1000,270],[48,63,350,790],[77,94,450,900],[90,94,450,900],
+             [103,94,450,900],[82,23,1100,320],[155,32,910,320],[147,102,1300,300]]
+      .map(([x,y,a,b])=>({centre:at(x,y),taille:[a,b],angle:0})),
+    interdictions:[box(9,77,22,88)],
+    obstacles_laser:obstacles.map(([x_mm,y_mm])=>({x_mm,y_mm}))
+  };
+  const trace=[],border=[],laser=[];
+  for (let i=8;i<174;i++) for(let j=8;j<111;j++) {
+    if (pieces[i][j] && j%11===0 && i%2===0) trace.push([...at(i,j),1]);
+    if (i>=72 && i<=108 && j>=39 && j<=77 && (i===72 || j===39 || i===108 || j===77)) border.push([...at(i,j),1]);
+    if (pixel[i][j]===255 && (i+j)%2===0) laser.push(at(i,j));
+  }
+  function archive(num,pts) {
+    return {carte_id:777,source:"archive",sauvegarde:{horodatage:num},pas_mm:step,
+      fenetre_archive:{axes:"[x][y]",origine_mm:origin,pas_mm:step,dimensions_xy:[w,h]},
+      grilles_archive:{pieces},obstacles_xy_code:pts,cases_obstacles:pts.length,
+      rlaser_xy:laser,bordures_tapis_xy_effectif:border,tuiles_xy_code:{history_trace_map:trace}};
+  }
+  const next=obstacles.slice(3);
+  next[2]=[...at(98,87),4];
+  for (const [x,y] of [[51,31],[52,31],[51,32],[143,92],[144,92]]) next.push([...at(x,y),2]);
+  return [decode(plan),decode(archive(1,obstacles)),decode(archive(2,next))];
+}
+</script>
+<script>
+"use strict";
+const $=id => document.getElementById(id);
+const canvas=document.querySelector("canvas"), ctx=canvas.getContext("2d");
+const number=n => n.toLocaleString("fr-FR");
+const quantity=(n,name)=>number(n)+" "+name+(n>1?"s":"");
+const colors=["#2c5369","#365073","#19595b","#454976","#2c5262","#514569","#3b555d"];
+const names=["Estampes","Sculpture","Atrium","Objets","Galerie"];
+let scene, layers=[], demo=false, width=0, height=0, zoom=1, fitZoom=1, center=[0,0];
+let ruler=false, marks=[], hover=null, inspection=null, scheduled=false;
+const phone=()=>width<560;
+const screen=([x,y])=>[width/2+(x-center[0])*zoom,height/2-(y-center[1])*zoom];
+const world=([x,y])=>[center[0]+(x-width/2)/zoom,center[1]-(y-height/2)/zoom];
+const visible=p => inFrame(p,scene.bounds);
+
+function raster(g, mode) {
+  // Les matrices sont stockées par colonne. Une image par calque conserve un déplacement fluide.
+  const buffer=document.createElement("canvas");
+  buffer.width=g.w; buffer.height=g.h;
+  const b=buffer.getContext("2d"), im=b.createImageData(g.w,g.h), palette=[];
+  for (let i=0;i<=255;i++) {
+    let color;
+    if (mode==="rooms" && i>0 && i<64) color=colors[(i-1)%colors.length];
+    if (mode==="walls" && ((i>100 && i<164) || i===255)) color="#a9c8d9";
+    if (mode==="raw" && i>0) color=[i,i,i,220];
+    if (mode==="wifi" && i>0) color=[80+(i*19)%165,80+(i*37)%165,190,200];
+    if (typeof color==="string") color=[...color.slice(1).match(/../g).map(v=>parseInt(v,16)),255];
+    palette.push(color);
+  }
+  g.data.forEach((col,x) => col.forEach((value,y) => {
+    if (palette[value]) im.data.set(palette[value],4*(x+y*g.w));
+  }));
+  b.putImageData(im,0,0);
+  return () => ctx.drawImage(buffer,g.x,g.y,g.w*g.step,g.h*g.step);
+}
+
+function linePoints(p) {
+  if (!Array.isArray(p)) return [];
+  if (p.every(xy)) return p;
+  if (p.length%2 || !p.every(Number.isFinite)) return [];
+  const pts=[];
+  for (let i=0;i<p.length;i+=2) pts.push([p[i],p[i+1]]);
+  return pts;
+}
+
+function path(points, color, closed=false, dashed=false) {
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+  if (closed) {
+    ctx.closePath();
+    ctx.fillStyle=color+"32";
+    ctx.fill();
+  }
+  ctx.setLineDash(dashed ? [5/zoom,4/zoom] : []);
+  ctx.lineWidth=Math.max(24,1.7/zoom);
+  ctx.strokeStyle=color;
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function dot([x,y], radius, color) {
+  ctx.beginPath();
+  ctx.arc(x,y,radius,0,Math.PI*2);
+  ctx.fillStyle=color;
+  ctx.fill();
+}
+
+function makeLayers(s) {
+  const d=s.data, items=[];
+  function add(label,color,draw,active=true,count,lookup) {
+    items.push({label,color,draw,active,count,lookup});
+  }
+  function points(label,color,list,active=true,minPixels=3) {
+    const pts=asList(list).filter(p=>xy(p) && inFrame(p,s.bounds));
+    if (!pts.length) return;
+    add(label,color,()=>{
+      const size=Math.max(49,minPixels/zoom);
+      ctx.fillStyle=color;
+      for (const [x,y] of pts) ctx.fillRect(x-size/2,y-size/2,size,size);
+    },active,pts.length,([x,y]) => {
+      const hit=pts.find(([a,b])=>x>=a-25 && x<a+25 && y>=b-25 && y<b+25);
+      if (!hit) return;
+      if (hit.length===4) return hit[3]+" → "+hit[2];
+      return hit[2] ?? "•";
+    });
+  }
+  function outlines(label,color,list,closed=false,dashed=false) {
+    const paths=asList(list).map(linePoints).filter(a=>a.length>=(closed?3:2));
+    if (paths.length) add(label,color,()=>paths.forEach(p=>path(p,color,closed,dashed)),true,paths.length);
+  }
+  if (s.rooms) add(s.kind==="diff"?"Pièces de B":"Pièces","#448998",raster(s.rooms,"rooms"));
+  if (s.slam) add("SLAM · codes","#dadee4",raster(s.slam,"raw"),!s.rooms);
+  if (s.merged) add("Pièces + obstacles · codes","#a4a8b2",raster(s.merged,"raw"),!s.rooms && !s.slam);
+  if (s.wifi) add("Wi-Fi · codes","#c89ad9",raster(s.wifi,"wifi"),false);
+  if (s.kind==="diff") {
+    points("Inchangées","#8194ad",s.same,true,4);
+    points("Ajoutées","#7affb6",s.added,true,8);
+    points("Retirées","#ff718c",s.removed,true,8);
+    points("Code modifié","#ffce62",s.changed,true,8);
+    return items;
+  }
+  if (s.kind==="archive") {
+    const tiles={
+      history_trace_map:"Passages",history_cliff_map:"Vide",history_decomposed_map:"Décomposition",
+      yxmap_value:"YX",reuse_obs:"Obstacles réutilisés",reuse_laser_map:"Laser réutilisé",
+      obstacle_map:"Obstacles historiques",carpet_map_bit:"Tapis · bits",carpet_map:"Tapis",
+      reuse_trapped_map:"Blocages",ri_history_step_failure_map:"Échecs de seuil"
+    };
+    for (const [key,label] of Object.entries(tiles))
+      points(label,"#9bc7ec",d.tuiles_xy_code?.[key],false,1);
+    points("LDS · codes","#c7a0ff",d.lds_xy_code_non_nul,false);
+    points("Points rlaser","#7cc7fc",d.rlaser_xy,true,2);
+    points("Bordures de tapis","#e5c17d",d.bordures_tapis_xy_effectif,true,2);
+    outlines("Seuils laser","#80eacf",d.segments_laser_steps_xy);
+    points("Obstacles","#ff966b",d.obstacles_xy_code,true,5);
+    return items;
+  }
+  add("Murs de la grille","#a9c8d9",raster(s.rooms,"walls"));
+  outlines("Murs","#cbdde9",Object.values(d.murs_par_piece||{}).flat());
+  outlines("Portes","#88f4d4",d.portes,false,true);
+  outlines("Rideaux","#acb2ff",d.rideaux);
+  outlines("Tapis","#e4c28c",d.tapis,true,true);
+  outlines("Passages","#75d9fc",d.seuils_franchissables);
+  outlines("Rampes","#62bab9",d.rampes,true);
+  outlines("Zones basses","#d1adfc",asList(d.zones_basses).map(z=>z?.polygone_mm),true);
+  outlines("Lavage interdit","#fcbb86",d.interdictions_lavage,true);
+  outlines("Zones interdites","#fc8c99",d.interdictions,true);
+  outlines("Murs virtuels","#ff7383",d.murs_virtuels,false,true);
+  outlines("Seuils infranchissables","#f5a788",d.seuils_infranchissables);
+  outlines("Ruptures de niveau","#fc6565",d.ruptures_de_niveau);
+  const furniture=asList(d.meubles).filter(m=>xy(m?.centre) && xy(m.taille) && m.taille.every(v=>v>0));
+  if (furniture.length) add("Mobilier indicatif","#bacfe4",()=>{
+    for (const {centre,taille,angle} of furniture) {
+      ctx.save(); ctx.translate(...centre.slice(0,2));
+      if (Number.isFinite(angle)) ctx.rotate(angle*Math.PI/180);
+      const [a,b]=taille.map(v=>v/2);
+      path([[-a,-b],[a,-b],[a,b],[-a,b]],"#bacfe4",true);
+      ctx.restore();
+    }
+  },true,furniture.length);
+  points("Obstacles","#ff966b",asList(d.obstacles_laser).map(o=>[o?.x_mm,o?.y_mm]),true,5);
+  const dock=[d.base?.x_mm,d.base?.y_mm];
+  if (xy(dock)) add("Station","#86f1cc",()=>{
+    const radius=Math.max(122,9/zoom);
+    dot(dock,radius,"#86f1cc"); dot(dock,radius*.68,"#0c2530"); dot(dock,radius*.29,"#86f1cc");
+  });
+  const labels=Object.entries(d.centres_indicatifs||{}).filter(([id,p])=>/^\d+$/.test(id) && xy(p));
+  if (labels.length) add("Repères des pièces","#eff6fb",()=>{
+    ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillStyle="#eef6ff";
+    ctx.shadowColor="#091326"; ctx.shadowBlur=4;
+    for (const [id,p] of labels) {
+      const caption=demo && zoom*1000>56 ? names[Number(id)-1] : id;
+      ctx.save(); ctx.translate(p[0],p[1]); ctx.scale(1/zoom,-1/zoom);
+      ctx.font="600 "+(phone()?12:14)+"px system-ui"; ctx.fillText(caption,0,0);
+      ctx.restore();
+    }
+  },true,labels.length);
+  return items;
+}
+
+function draw() {
+  scheduled=false;
+  const ratio=canvas.width/width;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,width,height);
+  if (!scene) return;
+  const target=75/zoom, power=10**Math.floor(Math.log10(target));
+  const unit=power*[1,2,5,10].find(v=>v*power>=target);
+  const step=unit*zoom, [ox,oy]=screen([0,0]);
+  ctx.beginPath();
+  for(let x=ox%step;x<width;x+=step) { ctx.moveTo(x,0); ctx.lineTo(x,height); }
+  for(let y=oy%step;y<height;y+=step) { ctx.moveTo(0,y); ctx.lineTo(width,y); }
+  ctx.strokeStyle="#adcfe31c"; ctx.lineWidth=1; ctx.stroke();
+
+  ctx.save();
+  ctx.translate(ox,oy); ctx.scale(zoom,-zoom); ctx.imageSmoothingEnabled=false;
+  const f=scene.bounds;
+  ctx.beginPath(); ctx.rect(f.x,f.y,f.right-f.x,f.top-f.y); ctx.clip();
+  for (const l of layers) if (l.active) {
+    ctx.save(); l.draw(); ctx.restore();
+  }
+  ctx.restore();
+
+  ctx.strokeStyle="#cfe4ef"; ctx.lineWidth=1.5; ctx.fillStyle="#e3f2fb";
+  ctx.font="12px ui-monospace,monospace";
+  ctx.save();
+  ctx.translate(18,height-(phone()?74:44));
+  ctx.beginPath(); ctx.moveTo(0,-5); ctx.lineTo(0,0); ctx.lineTo(step,0); ctx.lineTo(step,-5);
+  ctx.stroke(); ctx.fillText(meters(unit),0,-10);
+  ctx.restore();
+
+  if (ruler && marks.length) {
+    const a=screen(marks[0]), end=marks[1] || hover;
+    if (end) {
+      const b=screen(end);
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b);
+      ctx.lineWidth=2; ctx.strokeStyle="#ffef9d"; ctx.stroke();
+      dot(b,5,"#ffef9d");
+      const label=meters(distance(marks[0],end)), len=ctx.measureText(label).width+16;
+      const x=Math.min(width-len,Math.max(0,(a[0]+b[0]-len)/2)), y=Math.max(25,(a[1]+b[1])/2-10);
+      ctx.fillStyle="#ffef9d"; ctx.fillRect(x,y-22,len,24);
+      ctx.fillStyle="#122134"; ctx.fillText(label,x+8,y-6);
+    }
+    dot(a,5,"#ffef9d");
+  } else if (inspection) {
+    dot(screen(inspection),6,"#ecf9ff"); dot(screen(inspection),3,"#101f2c");
+  }
+}
+
+function repaint() {
+  if (!scheduled) { scheduled=true; requestAnimationFrame(draw); }
+}
+
+function fit() {
+  const f=scene.bounds;
+  center=[(f.x+f.right)/2,(f.y+f.top)/2];
+  fitZoom=Math.min((width-32)/(f.right-f.x), (height-134)/(f.top-f.y));
+  zoom=fitZoom;
+  repaint();
+}
+
+function resize() {
+  width=canvas.clientWidth; height=canvas.clientHeight;
+  if (!width || !height) return;
+  canvas.width=Math.round(width*devicePixelRatio); canvas.height=Math.round(height*devicePixelRatio);
+  if (scene) fit();
+}
+
+function magnify(factor,anchor=[width/2,height/2],destination=anchor) {
+  const p=world(anchor);
+  zoom=Math.min(fitZoom*60,Math.max(fitZoom/5,zoom*factor));
+  const q=world(destination);
+  center=[center[0]+p[0]-q[0],center[1]+p[1]-q[1]];
+  repaint();
+}
+
+function readout() {
+  const msg=$("readout");
+  if (ruler) {
+    msg.textContent=marks.length===2 ? "Distance  ·  "+meters(distance(...marks)) :
+      marks.length ? "Placez le second point." : "Placez le premier point.";
+    $("hint").textContent="Distance dans le plan. Une nouvelle paire de points remplace la mesure.";
+  } else {
+    const text=[];
+    if (inspection && visible(inspection)) {
+      for (const l of layers) if (l.active && l.lookup) {
+        const code=l.lookup(inspection);
+        if (code!=null) text.push(l.label+"  ·  "+code);
+      }
+      for (const [k,label] of [["rooms","Plan"],["slam","SLAM"],["merged","Pièces + obstacles"],["wifi","Wi-Fi"]]) {
+        if (scene[k]) {
+          const n=sample(scene[k],inspection);
+          if (n!==undefined) text.push(label+"  ·  code "+n);
+        }
+      }
+    }
+    msg.textContent=text.join("\n") || (inspection ? "Aucun code ici." : "Touchez une case du plan.");
+    $("hint").textContent="Glissez pour déplacer. Pincez ou utilisez la molette pour zoomer.";
+  }
+  repaint();
+}
+
+function setRuler(enabled) {
+  ruler=enabled; marks=[]; inspection=null; hover=null;
+  canvas.classList.toggle("measuring",enabled);
+  $("measure").setAttribute("aria-pressed",String(enabled));
+  readout();
+}
+
+function renderLegend() {
+  const area=$("layers");
+  area.replaceChildren();
+  for (const layer of layers) {
+    const row=document.createElement("label"), box=document.createElement("input");
+    row.className="layer"; box.type="checkbox"; box.checked=layer.active;
+    box.onchange=()=>{layer.active=box.checked; refreshAll(); readout();};
+    const chip=document.createElement("i"); chip.style.background=layer.color;
+    row.append(box,chip,layer.label);
+    if (layer.count!=null) {
+      const count=document.createElement("small"); count.textContent=number(layer.count); row.append(count);
+    }
+    area.append(row);
+  }
+  refreshAll();
+}
+
+function refreshAll() {
+  $("all").hidden=!layers.length;
+  $("all").textContent=layers.some(l=>l.active) ? "Tout masquer" : "Tout afficher";
+}
+
+function show(group,current,fiction=false) {
+  const nextLayers=makeLayers(current);
+  demo=fiction; scene=current;
+  const f=scene.bounds, d=scene.data, comparison=group.find(s=>s.kind==="diff");
+  const label=s=>s.kind==="plan" ? "Plan" : s.kind==="diff" ? "Écarts" :
+    comparison ? (s===comparison.a?"Archive A":"Archive B") : "Archive";
+  $("notice").hidden=true;
+  $("source").textContent=demo ? "Démo fictive" : "Fichier local";
+  $("kind").textContent=label(scene);
+  $("title").textContent=demo ? "Musée imaginaire" : "Carte "+d.carte_id;
+  $("position").textContent="X →   Y ↑";
+  $("details").textContent=meters(f.right-f.x)+" × "+meters(f.top-f.y)+"  ·  pas de "+f.step+" mm";
+  if (!demo && scene.kind==="archive")
+    $("details").textContent+="\nSauvegarde "+new Date(scene.time*1000).toLocaleString("fr-FR");
+  if (!demo && scene.kind==="diff")
+    $("details").textContent+="\nA "+new Date(scene.a.time*1000).toLocaleString("fr-FR")+
+                              "\nB "+new Date(scene.b.time*1000).toLocaleString("fr-FR");
+  $("switch").replaceChildren();
+  function button(title,callback,active=false) {
+    const b=document.createElement("button");
+    b.textContent=title; b.onclick=callback;
+    b.setAttribute("aria-pressed",String(active)); $("switch").append(b);
+  }
+  if (group.length>1) for (const s of group) button(label(s),()=>show(group,s,fiction),s===scene);
+  if (group.length===1 && scene.kind==="archive") button("+ Comparer avec une archive",()=>choose(true));
+  $("switch").hidden=!$("switch").childElementCount;
+  if (scene.kind==="diff") {
+    $("scope").textContent="Obstacles dans la fenêtre commune, de A vers B.\n"+
+      quantity(scene.added.length,"ajout")+" · "+quantity(scene.removed.length,"retrait")+" · "+
+      quantity(scene.changed.length,"changement")+" de code.";
+  } else if (scene.kind==="archive") {
+    const outside=d.obstacles_xy_code.filter(p=>!visible(p)).length;
+    $("scope").textContent=(d.fenetre_archive ? "Points limités à la fenêtre de l’archive." : "Cadrage sur les points seuls.")+
+      (outside ? "\nObstacles hors cadre exclus · "+number(outside) : "")+" Aucun suivi en direct.";
+  } else $("scope").textContent=demo ? "Plan et deux archives de synthèse." : "Les couleurs distinguent les pièces.";
+  layers=nextLayers;
+  renderLegend(); setRuler(false); fit();
+}
+
+function example() {
+  const [plan,a,b]=museum();
+  show([plan,a,b,compare(a,b)],plan,true);
+}
+
+let pending=null, revision=0;
+function choose(add) {
+  pending=add ? scene : null;
+  $("files").multiple=!add;
+  $("files").value="";
+  $("files").click();
+}
+
+async function loadFiles(files,first=null) {
+  if (!files.length) return;
+  const ticket=++revision;
+  $("open").textContent="Lecture…";
+  try {
+    check(files.length<=(first?1:2), "Choisissez un plan ou deux archives au maximum.");
+    const docs=await Promise.all(Array.from(files,async file=>decode(JSON.parse(await file.text()))));
+    if (ticket!==revision) return;
+    if (first) docs.unshift(first);
+    if (docs.length===1) show(docs,docs[0]);
+    else {
+      const delta=compare(...docs);
+      show([delta.a, delta.b,delta],delta);
+    }
+  } catch (error) {
+    if (ticket!==revision) return;
+    $("notice").textContent=(error instanceof SyntaxError ? "Fichier JSON invalide." : error.message)+"  ×";
+    $("notice").hidden=false;
+  } finally {
+    if (ticket===revision) $("open").textContent="↑ Ouvrir JSON";
+  }
+}
+
+const pointers=new Map();
+let tap=null;
+function local(e) {
+  const rect=canvas.getBoundingClientRect();
+  return [e.clientX-rect.left,e.clientY-rect.top];
+}
+function pair() {
+  const [a,b]=pointers.values();
+  return {mid:[(a[0]+b[0])/2,(a[1]+b[1])/2],span:distance(a,b)};
+}
+function locate(p) {
+  $("position").textContent="X "+meters(p[0])+"   Y "+meters(p[1]);
+}
+canvas.onpointerdown=e=>{
+  if (e.button!==0) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,local(e));
+  tap=pointers.size===1 ? local(e) : null;
+};
+canvas.onpointermove=e=>{
+  const p=local(e), old=pointers.get(e.pointerId);
+  if (old) {
+    const before=pointers.size===2 ? pair() : null;
+    pointers.set(e.pointerId,p);
+    if (tap && distance(tap,p)>4) tap=null;
+    if (before) {
+      const after=pair();
+      if (before.span && after.span) magnify(after.span/before.span,before.mid,after.mid);
+    } else if (pointers.size===1) magnify(1,old,p);
+  }
+  hover=world(p); locate(hover);
+  if (ruler && marks.length===1) repaint();
+};
+canvas.onpointerup=e=>{
+  if (!pointers.delete(e.pointerId)) return;
+  const p=local(e);
+  if (tap && distance(tap,p)<=4) {
+    const pos=world(p); locate(pos);
+    if (!ruler) inspection=pos;
+    else {
+      if (marks.length===2) marks=[];
+      marks.push(pos); hover=null;
+    }
+    readout();
+  }
+  tap=null;
+};
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if (pointers.delete(e.pointerId)) tap=null;
+};
+canvas.onpointerleave=()=>{hover=null; repaint();};
+canvas.onwheel=e=>{
+  e.preventDefault();
+  magnify(Math.exp(-Math.sign(e.deltaY)*.18),local(e));
+  locate(world(local(e)));
+};
+canvas.onkeydown=e=>{
+  const shifts={ArrowRight:[-35,0],ArrowLeft:[35,0],ArrowUp:[0,-35],ArrowDown:[0,35]};
+  if (Object.hasOwn(shifts,e.key)) magnify(1,[0,0],shifts[e.key]);
+  else if (e.key==="+" || e.key==="=") magnify(1.3);
+  else if (e.key==="-") magnify(1/1.3);
+  else if (e.key==="Home") fit();
+  else if (e.key.toLowerCase()==="m") setRuler(!ruler);
+  else return;
+  e.preventDefault();
+};
+$("all").onclick=()=>{
+  const enable=!layers.some(l=>l.active);
+  layers.forEach(l=>{l.active=enable;}); renderLegend(); readout();
+};
+$("plus").onclick=()=>magnify(1.4);
+$("minus").onclick=()=>magnify(1/1.4);
+$("fit").onclick=fit;
+$("measure").onclick=()=>setRuler(!ruler);
+$("guide").onclick=()=>$("help").showModal();
+$("close").onclick=()=>$("help").close();
+$("notice").onclick=()=>{$("notice").hidden=true;};
+document.addEventListener("keydown",e=>{
+  if (e.key==="Escape" && !$("help").open) {
+    $("notice").hidden=true; setRuler(false);
+  }
+});
+$("open").onclick=()=>choose(false);
+$("files").onchange=e=>{loadFiles(e.target.files,pending); pending=null; e.target.value="";};
+$("demo").onclick=()=>{revision++; pending=null; $("open").textContent="↑ Ouvrir JSON"; example();};
+document.addEventListener("dragover",e=>e.preventDefault());
+document.addEventListener("drop",e=>{e.preventDefault(); loadFiles(e.dataTransfer.files);});
+resize();
+example();
+new ResizeObserver(resize).observe(canvas);
+</script>
+</html>

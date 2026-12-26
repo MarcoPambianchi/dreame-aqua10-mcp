@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd -- "$(dirname -- "$0")"
+python="$PWD/.venv/bin/python"
+if [[ ! -x "$python" ]]; then echo 'Installer avec ./installer.sh' >&2; exit 1; fi
+export PYTHONNOUSERSITE=1
+case "${1-}" in
+  "") exec "$python" "$PWD/serveur.py";;
+  compte|camera) exec "$python" "$PWD/acces.py" "$@";;
+  verifier) exec "$python" "$PWD/verifier.py";;
+  *) echo "Usage: ./dreame-mcp [verifier|compte [eu]|camera]" >&2; exit 2;;
+esac

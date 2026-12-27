@@ -72,6 +72,7 @@ def test_piste_nulle_ou_manquante_jamais_transcrite(monkeypatch):
 def test_une_transcription_sans_ecriture(monkeypatch):
     session = Mock()
     client = session.return_value
+    client.get.return_value.status_code = 200
     client.get.return_value.json.return_value = {"charge": True}
     client.post.return_value.status_code = 200
     client.post.return_value.json.return_value = {"text": " Bonjour "}

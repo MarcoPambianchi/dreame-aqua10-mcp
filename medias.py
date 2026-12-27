@@ -2,6 +2,7 @@
 
 import io
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -14,27 +15,49 @@ from dreame_cli.mcp_server import ToolError
 import perception
 import vision
 
-def transcrire(wav):
-    """Transcription sur le service déjà en mémoire. Ne persiste pas le son."""
+
+def verifier_ecoute():
+    """Échouer avant de parler si le moteur de transcription ne peut pas répondre."""
+    if os.getenv("DREAME_ASR") == "local":
+        vision.voix_locale("verifier")
+        return
     asr = vision.service_local("DREAME_ASR")
     try:
         with requests.Session() as client:
             client.trust_env = False
-            if client.get(asr + "/sante", timeout=2, allow_redirects=False).json().get("charge") is not True:
+            rep = client.get(asr + "/sante", timeout=2, allow_redirects=False)
+            etat = rep.json()
+            if rep.status_code != 200 or not isinstance(etat, dict) or etat.get("charge") is not True:
                 raise ToolError("Transcription locale indisponible.")
-            rep = client.post(
-                asr + "/v1/audio/transcriptions",
-                files={"file": ("visite.wav", wav, "audio/wav")},
-                data={"language": "fr"},
-                timeout=60,
-                allow_redirects=False,
-            )
-            if rep.status_code != 200:
-                raise ToolError("Transcription locale refusée.")
-            texte = rep.json()["text"].strip()
+    except (ValueError, requests.RequestException):
+        raise ToolError("Transcription locale indisponible.") from None
+
+
+def transcrire(wav):
+    """Transcrit en mémoire avec le moteur local choisi."""
+    try:
+        if os.getenv("DREAME_ASR") == "local":
+            retour = json.loads(vision.voix_locale("transcrire", wav))
+        else:
+            verifier_ecoute()
+            with requests.Session() as client:
+                client.trust_env = False
+                rep = client.post(
+                    vision.service_local("DREAME_ASR") + "/v1/audio/transcriptions",
+                    files={"file": ("visite.wav", wav, "audio/wav")},
+                    data={"language": "fr"},
+                    timeout=60,
+                    allow_redirects=False,
+                )
+                if rep.status_code != 200:
+                    raise ToolError("Transcription locale refusée.")
+                retour = rep.json()
+        if not isinstance(retour, dict) or not isinstance(retour.get("text"), str):
+            raise ToolError("Réponse invalide du moteur de transcription.")
+        texte = retour["text"].strip()
         with wave.open(io.BytesIO(wav)) as entree:
             duree = entree.getnframes() / entree.getframerate()
-    except (KeyError, AttributeError, ValueError, requests.RequestException, wave.Error, EOFError):
+    except (KeyError, AttributeError, ValueError, ZeroDivisionError, requests.RequestException, wave.Error, EOFError):
         raise ToolError("Réponse du moteur local indisponible.") from None
     return {
         "texte_entendu": texte or None,
@@ -182,6 +205,26 @@ def echantillons(contenu, n, *, fmt="flv"):
     return {"images_recues": len(pts), "intervalle_s": round(pts[-1] - pts[0], 3)}, photos
 
 
+def valider_analyse(resultat, nombre, relief=False):
+    if not isinstance(resultat, dict):
+        raise ValueError
+    if relief:
+        grille = resultat.get("proximite")
+        if (not isinstance(grille, list) or not grille or not all(
+                isinstance(ligne, list) and ligne and len(ligne) == len(grille[0])
+                and all(type(x) in (float, int) and math.isfinite(x) for x in ligne) for ligne in grille)):
+            raise ValueError
+    else:
+        vues = resultat.get("vues")
+        if not isinstance(vues, list) or not all(
+            isinstance(v, dict) and type(v.get("index")) is int and 0 <= v["index"] < nombre for v in vues
+        ):
+            raise ValueError
+        if len({v["index"] for v in vues}) != len(vues):
+            raise ValueError
+    return resultat
+
+
 def modele(images, visages=False, mouvement=False, profondeur=False, *, relief=False, corps=False):
     if not 1 <= len(images) <= 16:
         raise ToolError("Le service d’analyse attend 1 à 16 images.")
@@ -209,15 +252,14 @@ def modele(images, visages=False, mouvement=False, profondeur=False, *, relief=F
         cmd.append("--relief")
     try:
         rep = subprocess.run(cmd, input=entree, capture_output=True, check=True, timeout=70, cwd=dossier)
-        resultat = json.loads(rep.stdout)
-        if not isinstance(resultat, dict) or not isinstance(resultat.get("proximite" if relief else "vues"), list):
-            raise ValueError
-    except (OSError, ValueError, subprocess.SubprocessError):
+        resultat = valider_analyse(json.loads(rep.stdout), len(images), relief)
+        resultat.pop("corps", None)
+    except (OSError, ValueError, OverflowError, subprocess.SubprocessError):
         raise ToolError("Analyse locale indisponible. Ne pas déduire une absence.") from None
     if corps:
         try:
             rep = subprocess.run(cmd_pose, input=entree, capture_output=True, check=True, timeout=70)
-            resultat["corps"] = json.loads(rep.stdout)
+            resultat["corps"] = valider_analyse(json.loads(rep.stdout), len(images))
         except (OSError, ValueError, subprocess.SubprocessError):
             resultat["corps"] = {"indisponible": True, "raison": "Pose 2D indisponible. Présence inconnue."}
     return resultat

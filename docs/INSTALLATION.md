@@ -20,7 +20,7 @@ cd dreame-aqua10-mcp
 ./dreame-mcp verifier
 ```
 
-Pour un dépôt privé, utilisez un compte disposant d’un accès au dépôt. Si vous avez GitHub CLI, `gh repo clone MarcoPambianchi/dreame-aqua10-mcp` est une alternative.
+Le projet est public. Vous pouvez aussi [décompresser le ZIP](DEMARRAGE.md) et lancer l’installation depuis le dossier extrait. Git reste requis pour récupérer les pilotes. Une fois l’installation terminée, ne déplacez pas ce dossier. Pour installer les trois modèles sur processeur en plus, utilisez `./installer.sh --ia`. Les clients XP2P ont leur [procédure distincte](MEDIAS.md).
 
 Le script récupère deux révisions Git précises dans `.deps/`, applique [le correctif](../patches/dreame-cli.patch) puis installe le pilote avec son verrou `uv.lock` dans `.venv/`. Gardez les deux dossiers à leur place. Le catalogue est lu à partir des sources des entités Home Assistant du pilote. Le serveur n’utilise aucune instance Home Assistant.
 
@@ -45,11 +45,43 @@ Pour la caméra, `./dreame-mcp camera` demande deux fois le code à quatre chiff
 
 La région est `eu` par défaut. D’autres codes régionaux à deux lettres peuvent être transmis au pilote. Seule la région EU a été testée. L’accès est refusé si le compte ne contient pas exactement un robot de modèle `dreame.vacuum.r9547a`. Ne modifiez pas ce filtre sans vérifier les propriétés et les commandes sur le modèle concerné.
 
+### Sans bureau
+
+Pour les systèmes sans `systemd-creds --user`, le trousseau fonctionne aussi dans une session D-Bus dédiée, selon le [guide de Keyring](https://keyring.readthedocs.io/en/latest/#using-keyring-on-headless-linux-systems). Installez `gnome-keyring` et `dbus-daemon` puis ouvrez `dbus-run-session -- bash`. Dans ce nouveau terminal, utilisez le mot de passe du trousseau local. Ne donnez pas le mot de passe Dreamehome à cette étape.
+
+```bash
+export DREAME_COFFRE=secret-service
+read -rsp 'Mot de passe du trousseau local > ' cle && printf '\n'
+if [[ -n "$cle" ]]; then
+    printf '%s' "$cle" | gnome-keyring-daemon --unlock --components=secrets
+fi
+unset cle
+gnome-keyring-daemon --start --components=secrets
+./dreame-mcp verifier --coffre
+```
+
+Gardez cette session ouverte et lancez le client depuis ce terminal. Après la fermeture, il faudra rouvrir une session et déverrouiller le trousseau. Un service démarré depuis une autre session ne partage pas automatiquement ce bus. Le diagnostic écrit puis relit un témoin aléatoire séparé et le retire. Il ne change aucun accès au robot.
+
+## Terminal
+
+Le [client intégré](../terminal.py) interroge le serveur stdio. Vous pouvez utiliser les exemples de [scénarios](USAGES.md) en remplaçant `mcporter call dreame.regarder --args '{"luminosite":80}'` par `./dreame-mcp appel regarder '{"luminosite":80}'`, sans les options propres à MCPorter.
+
+```bash
+./dreame-mcp outils
+./dreame-mcp outils regarder
+./dreame-mcp appel regarder '{"luminosite":80}'
+printf '%s' '{"luminosite":80}' | ./dreame-mcp appel regarder -
+```
+
+Les deux derniers exemples simulent une photo. En mode terminal, seul le drapeau complet `--appliquer` autorise un ordre réel. Les champs en double, les clés inconnues et `"appliquer":true` dans le JSON sont refusés. L’argument `-` lit l’entrée standard. Utilisez-le avec un fichier privé ou une saisie interactive pour éviter d’exposer une phrase ou une clé de visite dans la ligne de commande. Les images MCP sont représentées en JSON avec leurs données encodées. Protégez aussi les sorties de vos commandes.
+
 ## Clients MCP
 
 Le serveur parle **stdio**. Utilisez le chemin absolu du lanceur fourni dans ce dépôt. Le binaire homonyme installé dans `.venv/bin` appartient au pilote amont et possède un catalogue différent. Le serveur n’ouvre aucun port MCP réseau.
 
 Les clients qui filtrent les variables doivent recevoir explicitement `DREAME_HOME`, `DREAME_COFFRE` et les éventuelles variables des [extensions](MEDIAS.md). La session utilisateur, le trousseau et le répertoire doivent être les mêmes pour la connexion et les outils. Ne passez ni le mot de passe ni le code caméra dans la configuration du client.
+
+Pour utiliser les trois modèles locaux après `./installer.sh --ia`, donnez `--ia` comme premier argument du lanceur. Par exemple dans le JSON de connexion directe ci-dessous, remplacez `"args": []` par `"args": ["--ia"]`. Sans cet argument, les services externes restent disponibles par leurs [variables de configuration](MEDIAS.md). Les clients qui filtrent l’environnement peuvent nécessiter `DBUS_SESSION_BUS_ADDRESS` et `XDG_RUNTIME_DIR` de la session courante pour le trousseau.
 
 ### À la demande avec MCPorter
 
@@ -108,5 +140,5 @@ Les sections `[[plans]]` et `[destinations.…]` sont facultatives. Un plan util
 - **Fichier const.py absent** — le pilote doit garder son arborescence source. Utilisez le script d’installation du dépôt et conservez `.deps/`.
 - **Coffre inaccessible** — contrôlez le compte Linux, D-Bus ou la prise en charge de `--user`. Évitez de publier des journaux bruts.
 - **Écriture refusée ou robot occupé** — relisez `get_coordination`, vérifiez l’application et la carte active. La priorité revient à l’utilisateur.
-- **Mise à jour** — arrêtez vos processus MCP au repos, faites `git pull --ff-only`, puis `./installer.sh` et `./dreame-mcp verifier`. Si les révisions des dépendances ont changé, archivez `.deps/` et `.venv/` hors du dépôt avant de réinstaller. Gardez votre répertoire privé intact.
+- **Mise à jour** — arrêtez vos processus MCP au repos, pour un clone Git faites `git pull --ff-only` ou décompressez le nouveau ZIP dans un répertoire neuf, puis `./installer.sh` et `./dreame-mcp verifier`. Si les révisions des dépendances ont changé, archivez `.deps/` et `.venv/` hors du dépôt avant de réinstaller. Gardez votre répertoire privé intact.
 - **Retrait** — retirez l’entrée du client, fermez les processus, puis archivez le répertoire du logiciel séparément des données privées. Pour retirer les accès, révoquez la session auprès de Dreamehome et retirez les entrées de votre coffre selon votre politique de conservation.

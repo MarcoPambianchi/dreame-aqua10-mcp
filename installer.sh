@@ -7,12 +7,16 @@ racine="$(pwd -P)"
 for outil in git uv sha256sum; do
   command -v "$outil" >/dev/null || { echo "$outil est requis." >&2; exit 1; }
 done
-case "${1-}" in
-  ""|--tests) ;;
-  *) echo 'Usage: ./installer.sh [--tests]' >&2; exit 2 ;;
-esac
-
-# Garder les sources hors du dépôt et refuser toute réutilisation ambiguë.
+tests=0
+ia=0
+for option in "$@"; do
+  case "$option" in
+    --tests) tests=1 ;;
+    --ia) ia=1 ;;
+    *) echo 'Usage: ./installer.sh [--tests] [--ia]' >&2; exit 2 ;;
+  esac
+done
+# Les sources des pilotes restent dans le répertoire ignoré par Git.
 mkdir -p .deps
 client="$racine/.deps/dreame-cli"
 pilote=203ef3c507d5d3aaab4627323eaed6e9f71ebdf6
@@ -21,6 +25,9 @@ obtenir() {
   local projet=$1 revision=$2 dossier=$3
   if [[ ! -d "$dossier/.git" ]]; then
     git init -q "$dossier"
+  fi
+  # Reprendre aussi après une coupure réseau sur le premier téléchargement.
+  if ! git -C "$dossier" rev-parse --verify --quiet HEAD >/dev/null; then
     git -C "$dossier" fetch -q --no-tags --depth=1 "https://github.com/$projet.git" "$revision"
     git -C "$dossier" -c core.autocrlf=false checkout -q --detach "$revision"
   fi
@@ -50,8 +57,13 @@ SOMMES
 
 export UV_PROJECT_ENVIRONMENT="$racine/.venv"
 uv sync --project "$client" --frozen --python 3.13
-if [[ "${1-}" == --tests ]]; then
+if (( tests )); then
   uv pip install --python "$racine/.venv/bin/python" 'pytest==9.2.0'
 fi
 "$racine/.venv/bin/python" -c 'from dreame_cli.maps import fetch_with_data; import dreame.map, mcp; from dreame_cli.settings import discover; assert discover()'
+if (( ia )); then
+  ./examples/voix-installer.sh
+  ./examples/objets-installer.sh
+  echo 'Options locales prêtes. Lancer ./dreame-mcp --ia verifier'
+fi
 echo "Pilote prêt. Lancer ./dreame-mcp depuis $racine"

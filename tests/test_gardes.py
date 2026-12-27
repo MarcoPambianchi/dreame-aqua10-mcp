@@ -82,6 +82,7 @@ def test_ffprobe_absent_avant_ouverture(monkeypatch):
 
 
 def test_une_panne_image_apres_envoi_preserve_la_preuve(monkeypatch, tmp_path):
+    monkeypatch.setattr(s.medias, "verifier_ecoute", Mock())
     monkeypatch.setattr(s, "BASE", tmp_path)
     monkeypatch.setattr(s, "robot", lambda **kwargs: nullcontext(Mock()))
     monkeypatch.setattr(s, "acces_direct", Mock())

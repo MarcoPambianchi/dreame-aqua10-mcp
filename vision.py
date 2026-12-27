@@ -66,8 +66,13 @@ def verifier_libre(d):
 
 
 def adresse_locale(url):
-    cible = urlparse(url)
-    if cible.hostname not in {"127.0.0.1", "localhost"} or cible.scheme != "http":
+    try:
+        cible = urlparse(url)
+        port = cible.port
+    except ValueError:
+        raise ToolError("Adresse locale non valide.") from None
+    if (cible.hostname not in {"127.0.0.1", "localhost"} or cible.scheme != "http"
+            or port == 0 or cible.username is not None or cible.password is not None):
         raise ToolError("Adresse locale XP2P indisponible.")
 
 
@@ -309,22 +314,47 @@ def decoder(flux, audio=False, secondes=3):
     return rep.stdout
 
 
-def preparer_voix(base, dossier, texte):
-    import sys
-    import wave
+RACINE = Path(__file__).resolve().parent
 
-    wav = Path(dossier) / "voix.wav"
+
+def voix_locale(action, contenu=b""):
+    """Le texte et le WAV passent par des tubes, jamais dans les arguments."""
+    try:
+        return subprocess.run(
+            [RACINE / ".deps/voix/bin/python", "-I", "-B", RACINE / "examples/voix.py", action],
+            input=contenu, capture_output=True, check=True, timeout=120,
+            env={"PATH": os.environ.get("PATH", os.defpath), "CUDA_VISIBLE_DEVICES": "",
+                 "OPENBLAS_NUM_THREADS": "1", "LANG": "C.UTF-8"},
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        raise ToolError("Moteur vocal local indisponible. Vérifier ./examples/voix-installer.sh et FFmpeg.") from None
+
+
+def voix_http(texte):
     url = service_local("DREAME_TTS")
     try:
         with requests.Session() as client:
             client.trust_env = False
             rep = client.post(url, json={"texte": texte}, timeout=120, allow_redirects=False)
             pcm = rep.content
-            if (rep.status_code != 200 or rep.headers.get("Content-Type", "").split(";")[0] != "audio/pcm"
-                    or not pcm or len(pcm) % 2):
+            if rep.status_code != 200 or rep.headers.get("Content-Type", "").split(";")[0] != "audio/pcm":
                 raise ToolError("La synthèse locale n’a pas fourni de phrase utilisable.")
     except requests.RequestException:
         raise ToolError("Service de synthèse vocale indisponible.") from None
+    return pcm
+
+
+def preparer_voix(base, dossier, texte):
+    import sys
+    import wave
+
+    wav = Path(dossier) / "voix.wav"
+    if os.getenv("DREAME_TTS") == "local":
+        pcm = voix_locale("parler", texte.encode("utf-8"))
+    else:
+        pcm = voix_http(texte)
+    if not pcm or len(pcm) % 2:
+        raise ToolError("La synthèse locale n’a pas fourni de phrase utilisable.")
     with wave.open(str(wav), "wb") as f:
         f.setnchannels(1)
         f.setsampwidth(2)

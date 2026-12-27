@@ -2,12 +2,34 @@
 set -euo pipefail
 umask 077
 cd -- "$(dirname -- "$0")"
+case "${1-}" in
+  --help|-h)
+    cat <<'AIDE'
+./dreame-mcp                         Serveur MCP sur stdio
+./dreame-mcp verifier [--coffre]      Diagnostic sans robot
+./dreame-mcp compte [eu]             Connecter un compte Dreamehome
+./dreame-mcp camera                  Enregistrer le code caméra
+./dreame-mcp outils [nom]            Liste ou détails d’un outil
+./dreame-mcp appel nom [json]        Lecture ou simulation
+Ajouter --appliquer pour envoyer une commande réelle après vérification.
+Placer --ia en premier pour activer les modèles installés par ./installer.sh --ia.
+Voir docs/DEMARRAGE.md pour débuter.
+AIDE
+    exit 0 ;;
+  --version) echo 'Dreame Aqua10 MCP 0.2.0'; exit 0 ;;
+esac
 python="$PWD/.venv/bin/python"
 if [[ ! -x "$python" ]]; then echo 'Installer avec ./installer.sh' >&2; exit 1; fi
 export PYTHONNOUSERSITE=1
+export PYTHONWARNINGS="ignore::FutureWarning:miio.miot_device"
+if [[ "${1-}" == --ia ]]; then
+  shift
+  export DREAME_TTS=local DREAME_ASR=local DREAME_ANALYSE="$PWD/examples/objets"
+fi
 case "${1-}" in
   "") exec "$python" "$PWD/serveur.py";;
   compte|camera) exec "$python" "$PWD/acces.py" "$@";;
-  verifier) exec "$python" "$PWD/verifier.py";;
-  *) echo "Usage: ./dreame-mcp [verifier|compte [eu]|camera]" >&2; exit 2;;
+  verifier) shift; exec "$python" "$PWD/verifier.py" "$@";;
+  outils|appel) exec "$python" "$PWD/terminal.py" "$@";;
+  *) echo "Usage: ./dreame-mcp [--ia] [verifier [--coffre]|compte [eu]|camera|outils [nom]|appel nom [json] [--appliquer]]" >&2; exit 2;;
 esac

@@ -6,6 +6,13 @@
 
 Le développement initial a utilisé un **Dreame Aqua10 Ultra Roller Complete**, identifiant de modèle `dreame.vacuum.r9547a`, micrologiciel `4.3.9_3955`, région européenne. Les observations suivantes décrivent ce couple matériel et logiciel. Le paquet de distribution a été retesté avec des données synthétiques, sans refaire de mission sur un logement.
 
+## Vérifications de la version 0.2
+
+- Les 61 outils de la version de référence sont disponibles. La distribution exige de nommer la personne recherchée dans `get_contact`. Aucune personne n’est préconfigurée.
+- Le code de cette version a relu l’état, la batterie, les cartes, les profils des pièces et la liste des programmes sur le robot de référence. L’essai a utilisé la session existante via un adaptateur de coffre local. Aucune tâche ni modification de réglage n’a été envoyée. Le stockage Secret Service a été testé séparément dans une session D-Bus isolée.
+- Les deux clients XP2P recompilés étaient identiques aux exécutables de référence. Une voix Piper a été convertie au format FLV d’interphone puis décodée et transcrite par Vosk sur processeur, en mémoire. Le bruit réel du microphone et de la pièce n’est pas reproduit. La retranscription peut varier.
+- NanoDet a été testé sur des images publiques et un clip fragmenté produit avec le convertisseur du projet. Il fournit des propositions de classes et de rectangles. Les fonctions d’identité, de gestes, de squelette et de profondeur nécessitent encore des modèles externes. Les capteurs de présence et la configuration des sols appartiennent à chaque installation.
+
 ## Essais sur le matériel de référence
 
 - La connexion Dreamehome, les états de tâche, la carte, les historiques, les profils, la réception de trames pendant les déplacements et des sauvegardes de carte ont été lus. Le connecteur repose sur les interfaces Dreamehome et XP2P. Il ne s’agit pas d’un contrôleur Matter.

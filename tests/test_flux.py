@@ -148,6 +148,7 @@ def test_phrase_deja_transmise_ne_pas_repeter(tmp_path, monkeypatch, erreur):
         yield {"LIVE_URL": "http://127.0.0.1/ipc.flv"}, None, None, None, "sid"
         raise erreur("détail à ne pas relayer")
 
+    monkeypatch.setattr(s.medias, "verifier_ecoute", Mock())
     monkeypatch.setattr(s, "BASE", tmp_path)
     monkeypatch.setattr(s, "robot", lambda **kwargs: nullcontext(Mock()))
     monkeypatch.setattr(s, "coffre", Mock(return_value=""))

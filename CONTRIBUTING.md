@@ -14,6 +14,8 @@ node --test atlas/test_atlas.cjs
 
 Git, uv et les prérequis de [l’installation](docs/INSTALLATION.md) sont nécessaires. Prévoyez aussi FFmpeg et ffprobe et une version de Node.js avec `node --test`. La compilation des clients facultatifs n’est pas requise pour ce parcours. Les [tests des installateurs](tests/test_installation.py) réutilisent les deux dépôts Git de `.deps/` en lecture. Ils interdisent le transport Git réseau et remplacent les commandes uv et Docker dans un répertoire temporaire. Ils vérifient aussi le JSON de présence et les schémas MCP publiés.
 
+Pour tester sur une machine vierge les composants sur processeur, exécutez `./installer.sh --tests --ia` puis `./dreame-mcp --ia verifier`. Les tests Python ordinaires ne chargent aucun modèle. Les installateurs des options vérifient les poids et utilisent des données synthétiques. L’archive de diffusion provient de `git archive --format=zip --prefix=dreame-aqua10-mcp/ HEAD`. Vérifiez-la dans un dossier séparé, sans données d’appareil. La racine doit contenir le code, les guides, les tests et les avis de licence. Aucun dossier de dépendances, journal ou média personnel.
+
 Lors d’une évolution du catalogue, mettez à jour les groupes de [scripts/reference.py](scripts/reference.py), les attentes de [verifier.py](verifier.py) et leurs tests. Lancez `.venv/bin/python scripts/reference.py` pour régénérer la page. L’option `--json` écrit les schémas complets sur stdout.
 
 ## Conserver les garanties

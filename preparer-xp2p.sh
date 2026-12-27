@@ -16,6 +16,8 @@ sources() {
   local dossier="$racine/${1#*/}"
   if [[ ! -d "$dossier/.git" ]]; then
     git init -q "$dossier"
+  fi
+  if ! git -C "$dossier" rev-parse --verify --quiet HEAD >/dev/null; then
     git -C "$dossier" fetch -q --depth=1 --no-tags "https://github.com/$1.git" "$2"
     git -C "$dossier" checkout -q --detach "$2"
   fi

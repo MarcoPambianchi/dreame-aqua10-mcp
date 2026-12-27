@@ -29,6 +29,14 @@ Le [correctif distribué](../patches/dreame-cli.patch) porte sur deux fichiers d
 
 Le dépôt ne redistribue ni les sources de Web3Dave, ni les bibliothèques du SDK, ni les images Docker ou binaires de ces projets. Aucune licence de redistribution générale n’a été identifiée pour les deux premiers éléments dans les versions examinées. Vérifiez leurs conditions et vos droits d’utilisation avant d’installer cette option.
 
+## Options sur processeur
+
+L’option `--ia` lance des programmes locaux séparés. Aucun poids de modèle ou exécutable tiers n’est inclus dans les archives de ce dépôt. Les installateurs téléchargent ces composants depuis leurs sources respectives. Consultez leurs conditions avant installation.
+
+- [Piper 1.4.2](https://pypi.org/project/piper-tts/1.4.2/) et [documentation](https://github.com/OHF-Voice/piper1-gpl) pour la synthèse. La fiche [fr_FR-siwis-medium](https://huggingface.co/rhasspy/piper-voices/blob/6992629d6fdfcf57cbf19cae34e747a532a390f6/fr/fr_FR/siwis/medium/MODEL_CARD) décrit le corpus français SIWIS de l’Université d’Édimbourg et les conditions du corpus.
+- [Vosk 0.3.45](https://pypi.org/project/vosk/0.3.45/) avec [vosk-model-small-fr-0.22](https://alphacephei.com/vosk/models) pour la reconnaissance française. Les révisions des paquets et les empreintes sont dans [voix-requis.txt](../examples/voix-requis.txt) et [voix.py](../examples/voix.py).
+- [NanoDet et OpenCV](OBJETS.md) pour la détection d’objets et de personnes, avec empreintes des dépendances et du modèle dans [l’installateur](../examples/objets-installer.sh) et [le détecteur](../examples/objets.py).
+
 ## Droits
 
-Les avis de licence des composants tiers identifiés figurent dans [licenses](../licenses/). Les trois avis MIT concernent ces projets et les extraits qui en dérivent. Ils ne constituent pas une licence générale pour le code original de ce dépôt. La visibilité du dépôt et la concession de droits sont des décisions séparées, comme le décrit [GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository). Les marques citées appartiennent à leurs titulaires.
+L’[autorisation d’utilisation](../LICENSE) couvre le code original et sa documentation. Les avis de licence des composants tiers identifiés figurent dans [licenses](../licenses/). Les trois avis MIT concernent ces projets et les extraits qui en dérivent. Ils ne constituent pas une licence générale pour le code original de ce dépôt. La visibilité du dépôt et la concession de droits sont des décisions séparées, comme le décrit [GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository). Les marques citées appartiennent à leurs titulaires.

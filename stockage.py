@@ -2,6 +2,8 @@
 
 import hashlib
 import os
+import secrets
+from pathlib import Path
 import subprocess
 import tempfile
 
@@ -12,8 +14,12 @@ def _systemd(base, nom, donnee):
     fichier = base / (nom + ".cred")
     cmd = ["systemd-creds", "--user", "--name=dreame-" + nom]
     if donnee is None:
+        try:
+            contenu = fichier.read_bytes()
+        except FileNotFoundError:
+            return None
         return subprocess.run(
-            cmd + ["decrypt", "-", "-"], input=fichier.read_bytes(), capture_output=True, check=True
+            cmd + ["decrypt", "-", "-"], input=contenu, capture_output=True, check=True
         ).stdout.decode()
     resultat = subprocess.run(
         cmd + ["encrypt", "-", "-"], input=donnee.encode(), capture_output=True, check=True
@@ -25,10 +31,14 @@ def _systemd(base, nom, donnee):
     os.replace(f.name, fichier)
 
 
+def _service(base):
+    return "dreame-aqua10-mcp/" + hashlib.sha256(os.fsencode(base.resolve())).hexdigest()[:16]
+
+
 def _trousseau(base, nom, donnee):
     from keyring.backends.SecretService import Keyring
 
-    service = "dreame-aqua10-mcp/" + hashlib.sha256(os.fsencode(base.resolve())).hexdigest()[:16]
+    service = _service(base)
     acces = Keyring()
     if donnee is None:
         return acces.get_password(service, nom)
@@ -50,3 +60,24 @@ def coffre(base, nom, donnee=None):
         action = "compte" if nom == "session" else "camera"
         raise ToolError("Aucun accès enregistré. Exécuter ./dreame-mcp " + action + " dans un terminal privé.")
     return valeur
+
+
+def verifier(base):
+    """Vérifie une écriture et une lecture réelles, sans toucher aux entrées du compte."""
+    mode = os.environ.get("DREAME_COFFRE", "secret-service")
+    with tempfile.TemporaryDirectory(prefix="diagnostic-", dir=base) as temporaire:
+        test = Path(temporaire)
+        temoin = secrets.token_hex()
+        coffre(test, "session", temoin)
+        try:
+            if coffre(test, "session") != temoin:
+                raise ToolError("Le coffre ne restitue pas la valeur d’essai.")
+        finally:
+            if mode == "secret-service":
+                from keyring.backends.SecretService import Keyring
+
+                try:
+                    Keyring().delete_password(_service(test), "session")
+                except Exception:
+                    raise ToolError("Le trousseau n’a pas retiré la donnée d’essai.") from None
+    return mode

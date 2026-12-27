@@ -58,6 +58,8 @@ def test_installer_revisions_locales_et_refus_fichier_modifie(atelier):
         env[f"GIT_CONFIG_VALUE_{i}"] = valeur
     programme(binaires / "uv", 'echo "$*" >> "$HOME/appels-uv"')
     programme(base / ".venv/bin/python", 'test "$1" = "-c" && test -n "$2"')
+    # Simuler une interruption de téléchargement après git init.
+    lancer(["git", "init", "-q", ".deps/dreame-cli"], base, env)
     lancement = ["./installer.sh", "--tests"]
     for _ in range(2):
         resultat = lancer(lancement, base, env)
@@ -66,6 +68,16 @@ def test_installer_revisions_locales_et_refus_fichier_modifie(atelier):
     appels = journal.read_text()
     assert appels.count("--frozen --python 3.13") == 2
     assert appels.count("pytest==") == 2
+    lancer(["./installer.sh", "--tests", "--inconnu"], base, env, succes=False)
+    assert journal.read_text() == appels
+    for nom in ("voix", "objets"):
+        programme(base / "examples" / (nom + "-installer.sh"), 'echo "$0" >> "$HOME/options"')
+    lancer(["./installer.sh", "--tests", "--ia"], base, env)
+    assert journal.read_text().count("pytest==") == 3
+    assert (base / "options").read_text().splitlines() == [
+        "./examples/voix-installer.sh", "./examples/objets-installer.sh"
+    ]
+    appels = journal.read_text()
     pilote = base / ".deps/dreame-cli/src/dreame_cli/maps.py"
     assert pilote.read_text().count("def fetch_with_data(") == 1
     with pilote.open("a") as f:
@@ -95,6 +107,7 @@ case "$1" in
             fetch) test "$GIT_TERMINAL_PROMPT" = 0 ;;
             checkout) echo "$6" > "$2/.git/revision" ;;
             rev-parse)
+                [[ "$4" != "--verify" || -f "$2/.git/revision" ]] || exit 1
                 if [[ "$CORRECT" == non && "$2" == */dreame-vacuum-unlocked ]]; then
                     echo incorrect
                 else

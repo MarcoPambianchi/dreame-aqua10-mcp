@@ -1,5 +1,6 @@
 """Vérifier hors ligne le transport MCP, les commandes et la sortie image."""
 
+import argparse
 import asyncio
 import json
 import os
@@ -13,6 +14,8 @@ from mcp.client.stdio import StdioServerParameters
 from PIL import Image
 
 import configuration
+import stockage
+import vision
 
 RACINE = Path(__file__).resolve().parent
 
@@ -52,28 +55,87 @@ async def verifier_stdio():
             return l, c
 
 
+def executable(chemin):
+    return chemin.is_absolute() and chemin.is_file() and os.access(chemin, os.X_OK)
+
+
+def audio(nom):
+    valeur = os.getenv(nom)
+    if not valeur:
+        return "non configuré"
+    if valeur == "local":
+        base = RACINE / ".deps/voix"
+        fichiers = (["fr_FR-siwis-medium.onnx", "fr_FR-siwis-medium.onnx.json"] if nom == "DREAME_TTS"
+                    else ["vosk-model-small-fr-0.22/am/final.mdl", "vosk-model-small-fr-0.22/graph/HCLr.fst"])
+        if executable(base / "bin/python") and all((base / f).is_file() for f in fichiers):
+            return "fichiers locaux présents"
+        return "invalide · exécuter ./examples/voix-installer.sh"
+    try:
+        vision.service_local(nom)
+    except configuration.ToolError:
+        return "invalide · consulter docs/MEDIAS.md"
+    return "adresse locale valide, service non interrogé"
+
+
+def programme(nom):
+    valeur = os.getenv(nom)
+    if not valeur:
+        return "non configuré"
+    chemin = Path(valeur)
+    if not executable(chemin):
+        return "invalide · vérifier le chemin absolu et les droits"
+    if chemin.resolve() == RACINE / "examples/objets":
+        if not (executable(RACINE / ".deps/objets/bin/python") and (RACINE / ".deps/objets/nanodet.onnx").is_file()):
+            return "invalide · exécuter ./examples/objets-installer.sh"
+    return "exécutable présent, non lancé"
+
+
+def analyse():
+    if os.getenv("DREAME_ANALYSE") or not os.getenv("DREAME_GARDIEN"):
+        return programme("DREAME_ANALYSE")
+    dossier = Path(os.environ["DREAME_GARDIEN"])
+    if executable(dossier / "venv-reid/bin/python") and (dossier / "state/run/modeles.sock").is_socket():
+        return "client et socket présents, service non interrogé"
+    return "invalide · vérifier le client et le socket du Gardien"
+
+
 def main():
+    parser = argparse.ArgumentParser(prog="./dreame-mcp verifier", allow_abbrev=False)
+    parser.add_argument("--coffre", action="store_true", help="tester le coffre avec une entrée temporaire")
+    options = parser.parse_args()
     if not settings.discover():
         raise SystemExit("Catalogue des réglages manquant. Relancer ./installer.sh.")
     try:
+        base = configuration.repertoire()
         configuration.maison()
+        if options.coffre:
+            print("Coffre testé avec une entrée temporaire ·", stockage.verifier(base))
     except configuration.ToolError as erreur:
         raise SystemExit(str(erreur)) from None
     l, c = asyncio.run(verifier_stdio())
     print(f"MCP OK · {l+c} outils · {l} lectures · {c} commandes en simulation par défaut.")
     print("Catalogue des réglages, configuration, deux simulations et transfert PNG vérifiés hors ligne.")
-    base = configuration.repertoire()
+    convertisseur = base / "dreame-vacuum-unlocked/dreame_vacuum_unlocked/dreame_lib/flv_audio.py"
     for nom, present in (
         ("FFmpeg et ffprobe", bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))),
-        ("Client caméra", os.access(base / "xp2p_bridge_udp", os.X_OK)),
-        ("Client interphone", os.access(base / "p2p_intercom_udp", os.X_OK)),
-        ("Analyse d’images", bool(os.getenv("DREAME_ANALYSE") or os.getenv("DREAME_GARDIEN"))),
-        ("Présence", bool(os.getenv("DREAME_PRESENCE"))),
-        ("Synthèse vocale", bool(os.getenv("DREAME_TTS"))),
-        ("Transcription", bool(os.getenv("DREAME_ASR"))),
+        ("Client caméra", executable(base / "xp2p_bridge_udp")),
+        ("Client interphone et convertisseur", executable(base / "p2p_intercom_udp") and convertisseur.is_file()),
     ):
-        print(f"  {nom} · {'détecté' if present else 'option non configurée'}")
-    print("Aucun accès au robot, aux services optionnels ni au coffre.")
+        print(f"  {nom} · {'fichiers présents' if present else 'option non configurée'}")
+    erreurs = []
+    for nom, etat in (
+        ("Analyse d’images", analyse()),
+        ("Présence", programme("DREAME_PRESENCE")),
+        ("Synthèse vocale", audio("DREAME_TTS")),
+        ("Transcription", audio("DREAME_ASR")),
+    ):
+        print(f"  {nom} · {etat}")
+        if etat.startswith("invalide"):
+            erreurs.append(nom)
+    print("Aucun accès au robot ni aux services optionnels." if options.coffre else
+          "Aucun accès au robot, aux services optionnels ni au coffre.")
+    if erreurs:
+        raise SystemExit("Options configurées à corriger · " + ", ".join(erreurs))
 
 
 if __name__ == "__main__":

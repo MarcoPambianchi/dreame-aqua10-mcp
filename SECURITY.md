@@ -18,6 +18,8 @@ Le répertoire privé peut contenir des cartes, photos, clips, extraits audio, r
 
 N’ajoutez jamais au dépôt le répertoire privé ou la configuration du client MCP. Les règles de [gitignore](.gitignore) réduisent les erreurs de manipulation sans remplacer une vérification des fichiers suivis.
 
+Le terminal peut afficher les résultats privés du robot. Pour transmettre des arguments sensibles, utilisez `./dreame-mcp appel NOM -` et une entrée standard privée plutôt qu’une ligne de commande conservée dans l’historique. Le diagnostic du coffre est explicite. La lecture des médias, la voix et la reconnaissance ne sont pas nécessaires au diagnostic courant.
+
 ## En cas d’incident
 
 Reprenez la main sur le robot avec l’application ou ses commandes physiques si nécessaire. Si un accès a été divulgué, révoquez la session et renouvelez les secrets concernés. Vérifiez les horaires, cartes et zones dans l’application. Si un ordre reste sans réponse, relisez son état avant toute nouvelle tentative.

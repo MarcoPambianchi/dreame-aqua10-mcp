@@ -48,6 +48,8 @@ export DREAME_ANALYSE="$PWD/examples/analyse-lumiere"
 
 Redémarrez le processus du serveur avec cette variable. Sur une capture JPEG existante, `get_analyse` avec `fichier` égal au nom de la capture retourne la luminance moyenne et sa dispersion entre pixels. Cet [exemple](../examples/lumiere.py) montre comment comparer deux éclairages. Il refuse les options qui nécessitent un vrai modèle.
 
+Pour détecter des personnes et des objets sur le processeur sans fournir de service, utilisez le [guide NanoDet](OBJETS.md).
+
 ### Fournir son propre analyseur
 
 `DREAME_ANALYSE` est le chemin absolu d’un exécutable local de confiance. Le serveur lui envoie sur l’entrée standard de 1 à 16 images compressées. Chaque image est précédée d’un entier non signé de 4 octets en ordre réseau donnant sa longueur en octets. L’exécutable doit renvoyer exclusivement un objet JSON sur la sortie standard. Il signale un échec par un code de sortie non nul. N’écrivez pas d’image ou d’informations sensibles dans le journal.
@@ -64,9 +66,23 @@ Sans `DREAME_ANALYSE`, `DREAME_GARDIEN` peut désigner le répertoire absolu du 
 
 Le code sait solliciter RF-DETR-L, CVLFace, une tête vidéo V-JEPA 2, la pose à 17 points et Depth Anything V2 selon leur disponibilité. Les services, leurs poids et les galeries privées ne sont pas intégrés à la distribution. Pour une autre infrastructure, préférez le contrat d’exécutable ci-dessus.
 
+## Voix française sur processeur
+
+Pour une installation sans service vocal existant, utilisez `./installer.sh --ia` et ajoutez `--ia` comme premier argument du lanceur. Cela active la synthèse française, la transcription et le [détecteur d’objets](OBJETS.md). La voix est une voix de démonstration française indépendante. Vous pouvez aussi installer uniquement l’audio après le serveur standard, puis sélectionner les moteurs séparément.
+
+```bash
+./examples/voix-installer.sh
+export DREAME_TTS=local DREAME_ASR=local
+./dreame-mcp verifier
+```
+
+L’installation vérifie les [sources et empreintes](DEPENDANCES.md) puis synthétise une phrase et la retranscrit en mémoire. Pour rejouer cet essai sans connexion au robot, lancez `.deps/voix/bin/python -I examples/voix.py tester`. Il n’ouvre ni microphone ni haut-parleur. Le résultat peut comporter des erreurs même sur cette voix. Confirmez toute instruction séparément.
+
+La première installation de l’audio télécharge environ 105 Mo de modèles en plus des paquets Python. Conservez le dossier `.deps/voix`. L’exécution utilise le processeur et FFmpeg. Elle ne crée aucun serveur réseau. Pour une phrase émise sur le robot, les clients XP2P et le code caméra restent nécessaires. `dialoguer` vérifie la disponibilité de la transcription avant la prise de parole. Si une panne survient après l’émission, consultez `transmis` et `erreur_ecoute` avant de décider de la suite. `parler` peut fonctionner sans moteur de transcription.
+
 ## Voix et transcription
 
-Les deux URL sont facultatives et doivent viser un service HTTP de confiance sur `127.0.0.1` ou `localhost`. Aucun proxy d’environnement ni redirection n’est utilisé par ces requêtes. Les ports de l’exemple sont fictifs.
+Sans l’argument `--ia`, vous pouvez remplacer un ou deux moteurs locaux par vos propres services. Les deux URL sont facultatives et doivent viser un service HTTP de confiance sur `127.0.0.1` ou `localhost`. Aucun proxy d’environnement ni redirection n’est utilisé par ces requêtes. Les ports de l’exemple sont fictifs.
 
 ```bash
 export DREAME_TTS=http://127.0.0.1:5101/lire

@@ -2,7 +2,7 @@
 
 [Accueil](../README.md) · [Référence des arguments](OUTILS.md) · [Médias](MEDIAS.md)
 
-Ces exemples utilisent MCPorter après l’[installation](INSTALLATION.md). Les noms, numéros et horaires sont fictifs. Remplacez-les par les valeurs lues sur votre robot. Les exemples à copier sont des lectures ou des simulations. Même une simulation peut consulter le cloud et vérifier le matériel.
+Le [terminal intégré](INSTALLATION.md#terminal) accepte les mêmes noms et paramètres. Ces exemples utilisent MCPorter après l’[installation](INSTALLATION.md). Les noms, numéros et horaires sont fictifs. Remplacez-les par les valeurs lues sur votre robot. Les exemples à copier sont des lectures ou des simulations. Même une simulation peut consulter le cloud et vérifier le matériel.
 
 ## 1. Décider si le robot est disponible
 
@@ -95,6 +95,8 @@ mcporter call dreame.get_points_de_vue --args '{"carte":"Démo"}'
 mcporter call dreame.get_cadrage --args '{"carte":"Démo","meuble":"canapé"}'
 mcporter call dreame.trajet_discret --args '{"action":"aller","carte":"Démo","piece":"Atelier"}' --timeout 240000
 ```
+
+Sur une carte neuve sans historique exploitable, commencez par une mission normale via l’application ou utilisez un point vérifié de la carte active. Pour cette deuxième méthode, remplacez `piece` par `x_mm` et `y_mm` dans la simulation de `trajet_discret`. Le serveur vérifie le dégagement et les limites. Ne choisissez jamais des coordonnées uniquement à partir d’une image.
 
 Une visite utilise un point accessible du plan et de l’historique. Une option de cadrage reste une hypothèse, notamment pour un visage situé au-dessus de la caméra basse. Ne prenez jamais une coordonnée d’archive pour une cible actuelle. Quand un utilisateur demande un véritable déplacement, conservez le champ `visite` de la réponse de départ. Transmettez-le à `get_arrivee`, aux opérations de cette visite puis au retour. La clé est privée et n’est pas publiée par `get_coordination`.
 

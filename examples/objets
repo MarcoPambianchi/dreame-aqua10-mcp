@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Le serveur fournit un flux binaire. Aucun téléchargement à l'exécution.
+set -euo pipefail
+cd -- "$(dirname -- "$0")/.."
+if (( $# )); then
+    echo 'Cet analyseur accepte uniquement la détection de personnes et d’objets.' >&2
+    exit 2
+fi
+if [[ ! -x .deps/objets/bin/python || ! -f .deps/objets/nanodet.onnx ]]; then
+    echo 'Installer le détecteur avec ./examples/objets-installer.sh' >&2
+    exit 1
+fi
+export CUDA_VISIBLE_DEVICES='' OPENCV_OPENCL_RUNTIME=disabled
+exec .deps/objets/bin/python -I -B examples/objets.py
